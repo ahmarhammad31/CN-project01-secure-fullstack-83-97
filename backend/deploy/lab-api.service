@@ -1,0 +1,55 @@
+# systemd unit for the Blood Donor Registry API on VM2 (bscs25083-api).
+#
+# Install (on VM2, as root):
+#   id -u labapi >/dev/null 2>&1 || adduser --system --group --no-create-home labapi
+#   rsync -a --exclude node_modules --exclude .env backend/ /opt/lab-api/
+#   cd /opt/lab-api && npm ci --omit=dev
+#   chown -R root:root /opt/lab-api            # the service may read, not write, its own code
+#
+#   install -d -m 750 -o root -g labapi /etc/lab-api
+#   install -m 600 -o root -g labapi /dev/null /etc/lab-api/env
+#   # then write the real values into /etc/lab-api/env - KEY=value, one per
+#   # line, no quotes, no "export". It MUST stay chmod 600 (root-only read):
+#   # it holds DB_PASSWORD, JWT_SECRET and ENCRYPTION_KEY, and anyone who can
+#   # read it can mint admin tokens and decrypt every stored phone number.
+#   chmod 600 /etc/lab-api/env
+#
+#   cp /opt/lab-api/deploy/lab-api.service /etc/systemd/system/
+#   systemctl daemon-reload && systemctl enable --now lab-api
+#   systemctl status lab-api && ss -tulnp | grep 8000
+
+[Unit]
+Description=Blood Donor Registry API (Express)
+Documentation=https://github.com/ahmarhammad31/CN-project01-secure-fullstack-83-97
+# The API needs the network up (it binds a specific lab IP) and the database.
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+# A dedicated unprivileged account. Not root, not a login user: a flaw in the
+# API cannot then read other users' files or install anything.
+User=labapi
+WorkingDirectory=/opt/lab-api
+# Secrets come from this file, not from the unit (unit files are world-readable
+# via `systemctl cat`) and not from the command line (visible in `ps`).
+EnvironmentFile=/etc/lab-api/env
+ExecStart=/usr/bin/node src/server.js
+Restart=always
+RestartSec=2
+
+# --- hardening --------------------------------------------------------------
+# The process and its children can never gain privileges, so even a setuid
+# binary reached through a command-injection bug stays unprivileged.
+NoNewPrivileges=true
+# /usr and /boot are read-only for this service: it cannot modify the system.
+ProtectSystem=full
+# A private /tmp, so no other service can read or plant files the API uses.
+PrivateTmp=true
+
+# Log to the journal: `journalctl -u lab-api -f` shows the morgan access lines.
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,6 @@
+# Never let these reach the build context (they would end up in image layers).
+node_modules
+.env
+deploy
+*.md
+.git

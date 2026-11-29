@@ -1,0 +1,5 @@
+# Real secrets live here and nowhere else. .env.example holds the placeholders.
+.env
+
+# Installed from package-lock.json; the lock file is committed, this is not.
+node_modules/
