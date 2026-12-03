@@ -1,0 +1,87 @@
+# Part 5: the same application on Docker. Run on bscs25083-docker (192.168.83.30).
+# Run every command from this docker/ folder. Full steps: docker/README.md.
+#
+#   cp .env.example .env                                   # then fill in real values
+#   ../deploy/scripts/gen-cert.sh bscs25083-docker 192.168.83.30 ./certs
+#   docker compose up -d --build
+#
+# Only "web" publishes a port (443). "api" and "db" are reachable from other containers
+# on lab-net only, never from the host or the lab network.
+
+name: donor-registry
+
+services:
+  web:
+    build:
+      context: ..                        # repository root, so the Dockerfile can copy frontend/
+      dockerfile: docker/web.Dockerfile
+    image: donor-registry-web:1.0
+    container_name: lab-web
+    depends_on:
+      api:
+        condition: service_healthy       # Nginx resolves "api" at start-up, so wait until it is up
+    ports:
+      - "443:443"                        # the ONLY published port
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./certs:/etc/ssl/lab:ro          # certificate and key mounted, not baked into the image
+    networks:
+      - lab-net
+    restart: unless-stopped
+
+  api:
+    build: ../backend                    # built from its own Dockerfile; no source mounted
+    image: donor-registry-api:1.0
+    container_name: lab-api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      BIND_HOST: 0.0.0.0                 # inside a container the app must listen on all interfaces
+      PORT: "8000"
+      DB_HOST: db                        # the service name, resolved by Docker's embedded DNS
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:?set DB_USER in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      DB_NAME: ${DB_NAME:?set DB_NAME in .env}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set ENCRYPTION_KEY in .env}
+      COOKIE_SECURE: "true"
+    expose:
+      - "8000"                           # visible to other containers only, NOT published
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - lab-net
+    restart: unless-stopped
+
+  db:
+    image: postgres:16
+    container_name: lab-db
+    environment:
+      POSTGRES_USER: ${DB_USER:?set DB_USER in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      POSTGRES_DB: ${DB_NAME:?set DB_NAME in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data # named volume: data survives container restarts
+      - ../backend/sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro   # loaded on first start only
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - lab-net                          # no ports: / expose: on purpose
+    restart: unless-stopped
+
+networks:
+  lab-net:
+    name: lab-net                        # fixed name so "docker network inspect lab-net" works
+    driver: bridge
+
+volumes:
+  db-data:

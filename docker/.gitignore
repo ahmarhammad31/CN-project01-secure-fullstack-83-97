@@ -1,0 +1,3 @@
+# Secrets for the Docker deployment: never commit.
+.env
+certs/

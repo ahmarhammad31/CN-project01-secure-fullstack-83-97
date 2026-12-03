@@ -1,0 +1,49 @@
+# Build context exclusions for docker/web.Dockerfile.
+#
+# That Dockerfile's build context is the REPOSITORY ROOT (see the `context: ..`
+# line in docker-compose.yml), because it needs to copy frontend/ . Without this
+# file the whole repository is packed up and sent to the Docker daemon, which
+# has two consequences:
+#
+#   1. `COPY frontend/ ./` would copy a frontend/node_modules built on the
+#      developer's machine over the one `npm ci` just installed in the image.
+#      On a Mac that means macOS binaries (esbuild, rollup) inside a Linux
+#      image, and `npm run build` fails with a confusing platform error. On a
+#      freshly cloned VM there is no node_modules, which is why this has not
+#      bitten us yet - this file makes the build behave the same either way.
+#
+#   2. backend/.env holds the real local secrets. They are never COPYed into a
+#      layer, but there is no reason to hand them to the daemon at all.
+#
+# BuildKit (which Docker Compose v2 uses) looks for "<dockerfile>.dockerignore"
+# before falling back to "<context>/.dockerignore", which is why this file sits
+# next to the Dockerfile instead of at the repository root - the root
+# .gitignore/.dockerignore is outside this phase's scope.
+
+# Dependencies: reinstalled inside the image from package-lock.json.
+**/node_modules
+
+# Secrets: real values live only in git-ignored .env files and /etc/lab-api/env.
+**/.env
+docker/certs/
+
+# Build output: the image builds its own.
+frontend/dist
+
+# Not needed to build anything, and large.
+.git
+.gitignore
+*.pcap
+*.key
+*.pem
+
+# The backend image is built from its own context (`build: ../backend`) with its
+# own .dockerignore, so none of this is needed for the web image.
+backend/
+deploy/
+ufw/
+nginx/
+docs/
+infra-files/
+*.md
+*.pdf

@@ -1,0 +1,132 @@
+# Lab network configuration - PDF Part 2.1 and Appendix B.2.
+# Install as /etc/netplan/50-lab.yaml on EVERY VM, changing one line (see below).
+#
+# ---------------------------------------------------------------------------
+# 1. FIND YOUR INTERFACE NAMES FIRST. Do not copy enp0s3/enp0s8 blindly - the
+#    names depend on the hypervisor and on how many adapters the VM has:
+#
+#      ip -br link
+#
+#    Typical VirtualBox output:
+#      lo      UNKNOWN  00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP>
+#      enp0s3  UP       08:00:27:aa:bb:cc <BROADCAST,MULTICAST,UP,LOWER_UP>   <- Adapter 1, NAT
+#      enp0s8  UP       08:00:27:dd:ee:ff <BROADCAST,MULTICAST,UP,LOWER_UP>   <- Adapter 2, host-only
+#
+#    The first non-loopback name is Adapter 1 (NAT), the second is Adapter 2
+#    (host-only). If yours differ, rename the two keys below to match. Write the
+#    MAC of the host-only adapter into the report's addressing table - Part 2.1
+#    asks for it, and `ip -br link` is where you read it.
+#
+# 2. SET THE ADDRESS FOR THIS VM. Exactly one line changes per machine:
+#
+#      192.168.83.10/24  on VM1  bscs25083-web     (Nginx + the built frontend)
+#      192.168.83.20/24  on VM2  bscs25083-api     (Express API + PostgreSQL)
+#      192.168.83.30/24  on VM3  bscs25083-docker  (Part 5 only)
+#
+#    The host (the Mac, acting as the client and as the SSH admin station) is
+#    192.168.83.1 - that address belongs to the host-only adapter on the host and
+#    is NOT configured here.
+#
+# 3. INSTALL IT:
+#
+#      sudo cp deploy/netplan/50-lab.yaml /etc/netplan/50-lab.yaml
+#      sudo chmod 600 /etc/netplan/50-lab.yaml      # see note 5
+#      sudo netplan try                             # press ENTER within 120 s to keep it
+#      ip -br addr ; ip route                       # check, then see note 6
+#
+#    `netplan try` is the safe way to apply a change over SSH: if the new settings
+#    break your connection you do nothing, the timer expires, and the machine
+#    rolls back to the previous configuration by itself. `sudo netplan apply`
+#    applies immediately with no rollback - use it only on the console.
+#
+# 4. THE INSTALLER'S OWN FILE. Ubuntu Server writes its own netplan file when it
+#    installs: /etc/netplan/00-installer-config.yaml on 22.04, or
+#    /etc/netplan/50-cloud-init.yaml on 24.04. Two files that both configure the
+#    same interface are merged by filename order and the result is confusing.
+#    EDIT THAT FILE, or delete/rename it, rather than adding this one alongside
+#    it. The simplest reliable path:
+#
+#      sudo mv /etc/netplan/50-cloud-init.yaml /root/50-cloud-init.yaml.bak
+#      # (or 00-installer-config.yaml on 22.04)
+#      sudo cp deploy/netplan/50-lab.yaml /etc/netplan/50-lab.yaml
+#
+#    Keep the backup until the VM reboots cleanly with a working NAT adapter.
+#
+# 5. PERMISSIONS. Netplan files must not be readable by everyone; from netplan
+#    0.106 a world-readable file produces a warning on every apply (and these
+#    files can hold Wi-Fi keys on other machines, which is why the rule exists):
+#
+#      sudo chmod 600 /etc/netplan/50-lab.yaml
+#
+# 6. CLOUD-INIT. On a cloud-init image, cloud-init rewrites the netplan
+#    configuration at every boot and your static address silently disappears.
+#    Disable its network handling once, as root (Appendix B.2):
+#
+#      echo 'network: {config: disabled}' | \
+#        sudo tee /etc/cloud/cloud.cfg.d/99-disable-network-config.cfg
+#
+#    Then reboot and confirm with `ip -br addr` that .10/.20/.30 is still there.
+#
+# 7. HOSTNAME (not set by this file):
+#
+#      sudo hostnamectl set-hostname bscs25083-web     # -api on VM2, -docker on VM3
+#      exec bash                                       # refresh the shell prompt
+#
+#    Every screenshot must show the hostname in the prompt or it is not marked.
+# ---------------------------------------------------------------------------
+
+network:
+  version: 2
+
+  # Ubuntu Server renders with systemd-networkd, which is the default here, so
+  # `renderer:` is left out. Only add `renderer: NetworkManager` if you installed
+  # a desktop; mixing the two on one interface is what usually breaks netplan.
+
+  ethernets:
+
+    # --- Adapter 1: NAT -----------------------------------------------------
+    # Internet access for `apt install`, `npm ci` and `docker pull`. DHCP from
+    # VirtualBox's built-in server (10.0.2.x), which also installs the DEFAULT
+    # ROUTE. This adapter is how the VM reaches the outside world; it is not part
+    # of the lab network and the client never uses it.
+    enp0s3:
+      dhcp4: true
+
+    # --- Adapter 2: host-only (the lab network) -----------------------------
+    # The 192.168.83.0/24 lab network from the PDF: VM1 <-> VM2 <-> VM3 and the
+    # host at 192.168.83.1. Static, because every address in the addressing plan,
+    # in /etc/hosts, in the Nginx proxy_pass target and in the UFW rules is fixed;
+    # a DHCP lease that changed would break all four at once. (Turn OFF the DHCP
+    # server on the VirtualBox host-only network for the same reason.)
+    enp0s8:
+      # No DHCP on this adapter: the address below is the whole configuration.
+      dhcp4: false
+      dhcp6: false
+
+      # CHANGE THIS LINE PER VM: .10 = VM1 web, .20 = VM2 api, .30 = VM3 docker.
+      # /24 gives network 192.168.83.0, broadcast 192.168.83.255 and 254 usable
+      # hosts (.1 to .254) - the Part 2.1 answer.
+      addresses:
+        - 192.168.83.10/24
+
+      # DELIBERATELY NO GATEWAY on this adapter, and no `routes:` block.
+      #
+      # The /24 address alone creates a directly-connected route for
+      # 192.168.83.0/24. When VM1 sends a packet to VM2 it consults its routing
+      # table, finds that 192.168.83.20 falls inside that connected prefix, and
+      # so delivers it directly on this link: it ARPs for VM2's MAC address (that
+      # is what fills `ip neigh`) and sends the frame straight there. Only traffic
+      # that matches NO specific route falls through to the default route, which
+      # belongs to the NAT adapter above. That is the Part 2.1 answer, and the
+      # reason the gateway column of the addressing table reads "none (on-link)".
+      #
+      # Adding a gateway here would install a SECOND default route and the VM
+      # could start sending its internet traffic into a host-only network with no
+      # router on it - the classic symptom being "ping 8.8.8.8 stopped working
+      # after I set a static IP".
+
+      # No `nameservers:` either. DNS comes from the NAT adapter's DHCP lease.
+      # Inside the lab, names are resolved from /etc/hosts (PDF Part 2.2):
+      #   on VM1:  192.168.83.20  api.lab.local
+      # /etc/hosts is consulted before DNS because /etc/nsswitch.conf lists
+      # "files" before "dns" on the hosts: line.
