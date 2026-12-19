@@ -282,6 +282,15 @@ body {
   color: var(--err-ink);
 }
 
+.notice-demo {
+  background: #eef4fc;
+  color: var(--ink);
+}
+
+.notice-demo p {
+  margin: 0 0 0.6rem;
+}
+
 /* ---------- badges ---------- */
 
 .badge {

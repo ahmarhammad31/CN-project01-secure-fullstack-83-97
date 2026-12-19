@@ -61,3 +61,13 @@ docker compose down                   # stop and remove containers (data volume 
 docker compose down -v                # ALSO deletes the database volume
 ```
 The schema (`backend/sql/schema.sql`) loads only the first time the database volume is created. After `down -v` it loads again.
+
+## 6. Public AWS server (not part of the lab)
+`docker-compose.aws.yml` adds two things on top of `docker-compose.yml`, so the lab VM is unaffected:
+- port 80, which only redirects to `https://donor-registry.duckdns.org`;
+- a shared demo account, shown on the login page. Its password is public and the API refuses to change it.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.aws.yml up -d --build --wait
+docker exec lab-api node scripts/seed-demo.js      # create or reset the demo account and its made-up donors
+```

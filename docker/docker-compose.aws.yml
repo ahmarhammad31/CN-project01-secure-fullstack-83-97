@@ -1,0 +1,24 @@
+# Extra settings for the public AWS server only. The lab VM does not use this file, so
+# docker-compose.yml there still publishes 443 and nothing else.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.aws.yml up -d --build --wait
+#
+# On the AWS server, COMPOSE_FILE in .env names both files, so plain "docker compose" works.
+#
+# The demo password is public on purpose: it is printed on the login page.
+
+services:
+  web:
+    build:
+      args:
+        VITE_DEMO_EMAIL: ${DEMO_EMAIL:-demo@example.com}
+        VITE_DEMO_PASSWORD: ${DEMO_PASSWORD:-DemoDonor2026}
+    ports:
+      - "80:80"                          # only redirects to HTTPS, see nginx.aws-redirect.conf
+    volumes:
+      - ./nginx.aws-redirect.conf:/etc/nginx/conf.d/redirect.conf:ro
+
+  api:
+    environment:
+      DEMO_EMAIL: ${DEMO_EMAIL:-demo@example.com}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-DemoDonor2026}   # used only by scripts/seed-demo.js

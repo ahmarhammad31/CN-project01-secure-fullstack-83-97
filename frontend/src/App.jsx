@@ -72,7 +72,7 @@ export default function App() {
         </Routes>
       </main>
       <footer className="footer">
-        DCCN Lab Project 01 — Blood Donor Registry · frontend only, no secrets, no crypto
+        Blood Donor Registry · React, Express, PostgreSQL
       </footer>
     </div>
   )

@@ -1,6 +1,7 @@
 // /api/v1/auth - register, login, logout, who-am-I, change password.
 
 import { Router } from 'express'
+import { config } from '../config.js'
 import { query, isUniqueViolation } from '../db.js'
 import { registerSchema, loginSchema, changePasswordSchema } from '../schemas.js'
 import { validate } from '../middleware/validate.js'
@@ -97,6 +98,12 @@ authRouter.put('/password', requireAuth, validate(changePasswordSchema), async (
   // checked (by validate, above) BEFORE the current password. A weak new
   // password is a 400 about new_password; only then is the current one tested.
   const { new_password, current_password } = req.valid
+
+  // The demo password is public, so knowing it proves nothing. Without this
+  // check, any visitor could change it and lock everyone else out.
+  if (config.demoEmail && req.user.email === config.demoEmail) {
+    return fail(res, 403, CODES.FORBIDDEN, 'The password of the shared demo account cannot be changed.')
+  }
 
   const { rows } = await query('SELECT password_hash FROM users WHERE id = $1', [req.user.id])
   if (rows.length === 0) return fail(res, 401, CODES.UNAUTHENTICATED, 'You are not logged in.')

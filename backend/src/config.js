@@ -70,6 +70,11 @@ if (ENCRYPTION_KEY_B64) {
 // browser will send the session cookie over an unencrypted connection.
 const COOKIE_SECURE = process.env.COOKIE_SECURE !== 'false'
 
+// Optional. The email of a shared demo account whose password is published on
+// the login page. When set, that account cannot change its own password, so one
+// visitor cannot lock out the rest. Empty (the default) means no demo account.
+const DEMO_EMAIL = process.env.DEMO_EMAIL?.trim().toLowerCase() || ''
+
 if (problems.length > 0) {
   console.error('Configuration error - the API will not start:')
   for (const problem of problems) console.error(`  - ${problem}`)
@@ -87,5 +92,6 @@ export const config = {
   jwtExpiresSeconds: JWT_EXPIRES_SECONDS,
   encryptionKey: ENCRYPTION_KEY,
   cookieSecure: COOKIE_SECURE,
+  demoEmail: DEMO_EMAIL,
   bcryptRounds: 12, // PDF Part 1 / DESIGN.md section 3. Deliberately slow.
 }

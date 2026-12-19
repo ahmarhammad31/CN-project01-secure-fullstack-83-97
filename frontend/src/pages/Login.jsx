@@ -4,6 +4,12 @@ import { fieldErrorsFrom } from '../api/client.js'
 import { Field, FormMessage } from '../components/Field.jsx'
 import { useSession } from '../session/SessionContext.jsx'
 
+// The shared demo login, shown only when the build was given one (see
+// docker/docker-compose.aws.yml). These values are public on purpose: they end
+// up in the page's JavaScript, so never put a real account here.
+const DEMO_EMAIL = import.meta.env.VITE_DEMO_EMAIL ?? ''
+const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD ?? ''
+
 export default function Login() {
   const { user, status, signIn, sessionEnded, clearSessionEnded } = useSession()
   const navigate = useNavigate()
@@ -18,13 +24,17 @@ export default function Login() {
     setForm((f) => ({ ...f, [name]: value }))
   }
 
-  async function handleSubmit(event) {
+  function handleSubmit(event) {
     event.preventDefault()
+    logIn(form.email, form.password)
+  }
+
+  async function logIn(email, password) {
     setBusy(true)
     setErrors({ fields: {}, message: '' })
     clearSessionEnded()
     try {
-      await signIn(form.email, form.password)
+      await signIn(email, password)
       navigate(location.state?.from ?? '/donors', { replace: true })
     } catch (err) {
       const { fields, general } = fieldErrorsFrom(err)
@@ -46,6 +56,29 @@ export default function Login() {
         </p>
       )}
       <FormMessage error={errors.message} />
+
+      {DEMO_EMAIL && DEMO_PASSWORD && (
+        <div className="notice notice-demo" data-testid="demo-login">
+          <p>
+            <strong>Just looking?</strong> Use the demo account. Its donor records are made up and
+            reset every hour.
+          </p>
+          <p>
+            Email: <code>{DEMO_EMAIL}</code>
+            <br />
+            Password: <code>{DEMO_PASSWORD}</code>
+          </p>
+          <button
+            className="btn"
+            type="button"
+            disabled={busy}
+            onClick={() => logIn(DEMO_EMAIL, DEMO_PASSWORD)}
+            data-testid="demo-submit"
+          >
+            Log in as demo
+          </button>
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} noValidate>
         <Field label="Email" name="email" error={errors.fields.email}>

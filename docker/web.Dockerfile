@@ -9,6 +9,10 @@ WORKDIR /src
 COPY frontend/package*.json ./
 RUN npm ci                      # exactly the versions pinned in package-lock.json
 COPY frontend/ ./
+# Optional demo login to show on the login page. Empty by default; only
+# docker-compose.aws.yml sets them. Public values: they end up in the built JavaScript.
+ARG VITE_DEMO_EMAIL=
+ARG VITE_DEMO_PASSWORD=
 RUN npm run build               # writes /src/dist
 
 # --- stage 2: serve it -----------------------------------------------------------
