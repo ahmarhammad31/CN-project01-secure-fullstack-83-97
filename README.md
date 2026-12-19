@@ -7,6 +7,7 @@ A secure three-tier web app for registering and managing blood donors, built wit
 We deployed the same app three ways: across two Ubuntu VMs, with Docker Compose on a third VM, and on AWS EC2. It was built for the Computer Networks lab at ITU Lahore.
 
 > The live app is a demo. Please don't enter real donor details.
+<img width="1303" height="972" alt="Donors page in the demo account" src="https://github.com/user-attachments/assets/6b035c7c-7ffc-4e41-9028-0f5365bd7412" />
 
 ## Features
 
