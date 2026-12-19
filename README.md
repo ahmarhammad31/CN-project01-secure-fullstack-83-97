@@ -6,7 +6,8 @@ A secure three-tier web app for registering and managing blood donors, built wit
 
 We deployed the same app three ways: across two Ubuntu VMs, with Docker Compose on a third VM, and on AWS EC2. It was built for the Computer Networks lab at ITU Lahore.
 
-> The live app is a demo. Please don't enter real donor details.
+> **Try it without registering:** open the live app and click **Log in as demo**. The records are made up and reset every hour. Please don't enter real donor details.
+
 <img width="1303" height="972" alt="Donors page in the demo account" src="https://github.com/user-attachments/assets/6b035c7c-7ffc-4e41-9028-0f5365bd7412" />
 
 ## Features
@@ -52,7 +53,7 @@ Nginx serves the React build and proxies `/api/` to Express. The containers find
 - Admin access through AWS Systems Manager Session Manager, so there is no open SSH port
 - Only ports 80 and 443 are open to the internet, and port 80 redirects to HTTPS
 
-The files in this repo are for the lab setup, which uses a self-signed certificate. The EC2-specific TLS configuration is not included here.
+The AWS settings are in `docker/docker-compose.aws.yml`, which adds the HTTPS redirect and the demo account to the lab setup. The Let's Encrypt setup is done on the server and is not included here.
 
 ### Ubuntu VMs (lab)
 
@@ -112,7 +113,7 @@ All routes start with `/api/v1`.
 
 ```
 frontend/   React 19 + Vite app
-backend/    Express 5 API, database schema and admin seed script
+backend/    Express 5 API, database schema, and admin and demo seed scripts
 docker/     Docker Compose file, web image and Nginx config
 nginx/      Nginx config for the web VM
 ufw/        Firewall scripts for both VMs
